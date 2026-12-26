@@ -1,17 +1,17 @@
-# 05 从 M0 到 crates.io：jvminsight 0.1.0 发布复盘
+# 05 从 M0 到 crates.io：jvminsight 发布复盘
 
 这是一次"不再先学完再动手"的实验记录：2026-10-16 决定边写边学，2026-12-04 把项目发布上
-crates.io，中间大约 7 周，全部用碎片时间完成。
+crates.io，2026-12-26 发布第二个版本 0.1.1，全部用碎片时间完成。
 
 ## 结果
 
 | 项目 | 地址 / 数字 |
 | --- | --- |
 | 仓库 | https://github.com/tuichenchuxin/jvminsight |
-| crate | https://crates.io/crates/jvminsight（0.1.0） |
-| Release | https://github.com/tuichenchuxin/jvminsight/releases/tag/v0.1.0 |
-| 测试 | 46 个，分布在 11 个测试套件 |
-| 代码规模 | `src` 713 行，`tests` 929 行，fixture 208 行 |
+| crate | https://crates.io/crates/jvminsight（0.1.1） |
+| Release | [v0.1.0](https://github.com/tuichenchuxin/jvminsight/releases/tag/v0.1.0)、[v0.1.1](https://github.com/tuichenchuxin/jvminsight/releases/tag/v0.1.1) |
+| 测试 | 52 个，分布在 10 个测试套件 |
+| 代码规模 | `src` 763 行，`tests` 1033 行，fixture 361 行 |
 | CI | GitHub Actions：fmt → clippy `-D warnings` → test → doc |
 | 许可 | MIT |
 
@@ -29,6 +29,54 @@ crates.io，中间大约 7 周，全部用碎片时间完成。
 | 12-02 | M3.5 / M4 发布准备 | 分层错误、`thread::scope` 并行、CI、CLI 测试 |
 | 12-03 | 建仓库 | 首次 commit、GitHub 公开仓库、CI 全绿 |
 | 12-04 | 发布 | crates.io 0.1.0 + GitHub Release |
+| 12-15 | 发布后迭代 | 开 issue #2 / #3，先写红测试，留给自己实现 |
+| 12-26 | 发布 0.1.1 | 关掉三个 issue、升级 yanked 的 serde、crates.io + Release |
+
+## 发布之后：0.1.1 的一轮迭代
+
+第一个版本发出去之后，又用同样的流程走了一轮小迭代——这次重点是**"发布后的维护"**长什么样。
+
+### 1. 先开 issue，再写测试，最后才写实现
+
+三个功能都先变成 issue，并先提交**会失败的测试**（红），实现留给自己做：
+
+| issue | 内容 | 靠什么测试固定 |
+| --- | --- | --- |
+| [#1](https://github.com/tuichenchuxin/jvminsight/issues/1) | `--fail-on-deadlock`：检测到死锁退出码 2 | 4 种组合的 CLI 端到端测试 |
+| [#2](https://github.com/tuichenchuxin/jvminsight/issues/2) | 多文件 `--json` 输出数组 | CLI 输出能 `serde_json` 解析成数组 |
+| [#3](https://github.com/tuichenchuxin/jvminsight/issues/3) | `jstack -l` ownable synchronizers 归类为 `Locked` | 真实 `jstack -l` fixture |
+
+提交信息里写 `Closes #2, Closes #3`，push 上去后 GitHub 自动关 issue——这是开源协作里最省事的约定。
+
+### 2. 自己 review 时抓到的两个问题
+
+- **差一位**：`render_summaries` 用 `if i > 1` 加空行，导致 2 个文件之间没有空行、3 个文件只有后半段有空行。
+  改成 `i + 1 < dumps.len()`，并补了一条 `多文件文本输出之间有空行` 的测试。
+- **测试命名**：`jstack_l_的_ownable_synchronizer_算_Locked` 这种带大写字母的中文函数名会触发
+  `clippy::non_snake_case`，改成全小写。
+
+### 3. 发布时踩到的两个坑
+
+- **镜像源不能发布**：`~/.cargo/config.toml` 里把 crates.io 替换成了 rsproxy 镜像，
+  `cargo publish` 会报 `crates-io is replaced with non-remote-registry source`。
+  解法是显式指定：`cargo publish --registry crates-io`。
+- **依赖被 yank**：`cargo publish --dry-run --registry crates-io` 警告 `serde 1.0.229` 已在 crates.io 被 yank。
+  `cargo update -p serde --precise 1.0.230` 升级；因为当时还没发 Release，**移动 tag v0.1.1 是安全的**，
+  发布之后 tag 就不能再动了。
+
+### 4. 发布 0.1.1 的清单
+
+```text
+改版本号 0.1.0 → 0.1.1（Cargo.toml + Cargo.lock）
+CHANGELOG 把 [Unreleased] 改成 [0.1.1] - 日期，补 issue 链接
+fmt / clippy / test / doc / package 全过
+commit → tag v0.1.1 → push
+cargo publish --registry crates-io
+gh release create v0.1.1
+```
+
+这次还顺手记下一条经验：**发版前跑 `cargo publish --dry-run`**，能提前暴露 yanked 依赖、打包遗漏、
+版本号不一致这类问题，比真发上去再改要便宜得多。
 
 ## 六个"看懂"变"会做"的瞬间
 
@@ -98,18 +146,16 @@ worker-A 的帧数仍然正确，所以"数量断言"全绿，但数据的去向
 
 ## 下一步：把这些搬进开源贡献
 
-现在手上有可展示的资本：公开仓库、发布的 crate、CI、CHANGELOG、46 个测试。
+现在手上有可展示的资本：公开仓库、两次发布的 crate（0.1.0 / 0.1.1）、CI、CHANGELOG、52 个测试。
 下一步不用重新学，只用**复用同一套工作流**：
 
 1. 选一个你已经在用的 crate（`clap` / `serde` / `rayon`），找 `good first issue`；
 2. 按项目里的习惯：先写复现用例（failing test）→ 最小修改 → `cargo fmt` + `clippy` → 提 PR；
 3. PR 描述写清"问题、复现、修法、测试"，这和在 jvminsight 里做的完全一样。
 
-顺带说，jvminsight 自己就留了几个天然的 issue，很适合当第一次"提 issue → 自己修"的练习：
-
-- `jstack -l` 的 ownable synchronizers 目前跳过，可以归类成 `Locked`
-- 多文件 `--json` 还没有数组输出
-- 加一个 `--fail-on-deadlock`，让 CI 能直接用它做阻塞检查
+jvminsight 自己的三个 issue（`--fail-on-deadlock`、多文件 JSON、ownable synchronizers）已经在 0.1.1 里全部关闭，
+相当于把"提 issue → 自己修 → 进 CHANGELOG → 发版"演练了一遍。接下来的练习对象换成别人的项目，
+流程完全一样。
 
 ## 复盘的一句话
 

@@ -66,8 +66,8 @@ rustc 1.99.0 (b940084d7 2026-09-28)
   在 RustRover 里打开这个目录即可逐一点 Run。
 
 主线项目（边写边学）是 [jvminsight](https://github.com/tuichenchuxin/jvminsight)：解析 JVM thread dump。
-它已经发布为 [crates.io 上的 jvminsight 0.1.0](https://crates.io/crates/jvminsight)，
-46 个测试 + GitHub Actions CI，复盘见 [05 发布复盘](05-release-retrospective.md)。
+它已经发布为 [crates.io 上的 jvminsight](https://crates.io/crates/jvminsight)（当前 0.1.1），
+52 个测试 + GitHub Actions CI，复盘见 [05 发布复盘](05-release-retrospective.md)。
 
 ## 核心术语中英对照
 
